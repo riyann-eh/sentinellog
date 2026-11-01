@@ -7,6 +7,12 @@ server:
   # Shared secret agents must present. Override in secrets.yaml for real use.
   agent_api_key: "change-me-dev-key"
 
+dashboard:
+  # Where the dashboard reaches the server's API.
+  server_url: "http://127.0.0.1:8000"
+  # Seconds between auto-refreshes of live views.
+  refresh_seconds: 5
+
 agent:
   # Where this agent ships events. For the single-machine demo this is the
   # local server; for multi-machine, point it at the central server's address.
