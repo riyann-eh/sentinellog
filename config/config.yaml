@@ -12,6 +12,9 @@ dashboard:
   server_url: "http://127.0.0.1:8000"
   # Seconds between auto-refreshes of live views.
   refresh_seconds: 5
+  # Optional login gate. Leave blank to disable; set a password (ideally in
+  # secrets.yaml) to require it before the dashboard loads.
+  password: ""
 
 agent:
   # Where this agent ships events. For the single-machine demo this is the

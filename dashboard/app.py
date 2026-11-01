@@ -40,6 +40,27 @@ _cfg = load_config()
 DEFAULT_URL = os.environ.get("SENTINEL_SERVER_URL") or _cfg.get("dashboard.server_url", "http://127.0.0.1:8000")
 DEFAULT_KEY = os.environ.get("SENTINEL_API_KEY") or str(_cfg.get("server.agent_api_key", ""))
 REFRESH = int(_cfg.get("dashboard.refresh_seconds", 5))
+DASH_PASSWORD = os.environ.get("SENTINEL_DASH_PASSWORD") or str(_cfg.get("dashboard.password", "") or "")
+
+
+def require_login() -> None:
+    """Optional password gate. No-op when no password is configured."""
+    if not DASH_PASSWORD:
+        return
+    if st.session_state.get("authed"):
+        return
+    st.title("🛡 SentinelLog")
+    pw = st.text_input("Password", type="password")
+    if st.button("Sign in"):
+        if pw == DASH_PASSWORD:
+            st.session_state["authed"] = True
+            st.rerun()
+        else:
+            st.error("Incorrect password.")
+    st.stop()
+
+
+require_login()
 
 SEVERITY_COLORS = {"CRITICAL": "#b00020", "HIGH": "#e65100", "MEDIUM": "#f9a825", "LOW": "#2e7d32"}
 
