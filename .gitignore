@@ -16,6 +16,7 @@ data/*.db
 data/*.db-shm
 data/*.db-wal
 data/*spool*.jsonl
+data/demo_attack.jsonl
 *.log
 
 # Secrets / local config overrides
