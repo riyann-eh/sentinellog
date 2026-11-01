@@ -45,3 +45,21 @@ class Pipeline:
             self.process(ev)
             count += 1
         return count
+
+
+def build_default_pipeline(storage: Storage, cfg, with_alerting: bool = True) -> "Pipeline":
+    """Assemble the full pipeline: storage -> detection -> correlation -> alert.
+
+    Used by both the live server and the replay tool so they behave identically.
+    Imports are local to avoid import-time cost when only the core is needed.
+    """
+    from .detection import DetectionProcessor
+    from .correlation import CorrelationProcessor
+
+    pipeline = Pipeline(storage)
+    pipeline.add(DetectionProcessor(cfg))
+    pipeline.add(CorrelationProcessor(cfg))
+    if with_alerting:
+        from .alerting import AlertProcessor
+        pipeline.add(AlertProcessor(cfg))
+    return pipeline

@@ -7,6 +7,23 @@ server:
   # Shared secret agents must present. Override in secrets.yaml for real use.
   agent_api_key: "change-me-dev-key"
 
+agent:
+  # Where this agent ships events. For the single-machine demo this is the
+  # local server; for multi-machine, point it at the central server's address.
+  server_url: "http://127.0.0.1:8000"
+  # Blank host means "use this machine's hostname".
+  host: ""
+  # Windows log channels to read live.
+  channels:
+    - "Security"
+    - "Microsoft-Windows-Sysmon/Operational"
+    - "Microsoft-Windows-PowerShell/Operational"
+  # Ship events in batches at most this often (seconds) or when the batch fills.
+  flush_interval: 2.0
+  batch_size: 50
+  # Local spool file used to buffer events when the server is unreachable.
+  spool_path: "data/agent_spool.jsonl"
+
 database:
   path: "data/sentinel.db"
 

@@ -18,3 +18,4 @@ pywin32>=306; sys_platform == "win32"
 
 # Testing
 pytest>=8.3.0
+httpx>=0.27.0        # required by fastapi TestClient
