@@ -1,0 +1,16 @@
+title: User Account Created
+id: slog-win-4720-user-created
+status: stable
+description: A new local user account was created. Attackers create accounts for
+  persistence after gaining access.
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4720
+  condition: selection
+level: medium
+tags:
+  - attack.persistence
+  - attack.t1136.001

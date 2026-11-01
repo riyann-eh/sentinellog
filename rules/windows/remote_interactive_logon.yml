@@ -1,0 +1,17 @@
+title: Successful Remote Interactive Logon (RDP)
+id: slog-win-4624-rdp-logon
+status: stable
+description: A successful RDP (LogonType 10) logon. Benign on its own, but a key
+  stage when it follows a burst of failures from the same source IP.
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4624
+    LogonType: 10
+  condition: selection
+level: low
+tags:
+  - attack.lateral_movement
+  - attack.t1021.001

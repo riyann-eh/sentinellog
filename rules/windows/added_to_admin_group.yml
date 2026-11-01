@@ -1,0 +1,22 @@
+title: Member Added to Privileged Local Group
+id: slog-win-4732-admin-group-add
+status: stable
+description: A user was added to a privileged local group (Administrators, Remote
+  Desktop Users, Backup Operators). Common privilege-escalation / persistence step.
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4732
+  group_admin:
+    GroupName:
+      - Administrators
+      - Remote Desktop Users
+      - Backup Operators
+  condition: selection and group_admin
+level: high
+tags:
+  - attack.privilege_escalation
+  - attack.persistence
+  - attack.t1098

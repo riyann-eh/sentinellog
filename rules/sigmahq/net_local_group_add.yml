@@ -1,0 +1,34 @@
+# Adapted from the SigmaHQ project rule
+# "Local Accounts Discovery / Net.EXE Execution" family, trimmed to the
+# add-member-to-group case. Source: https://github.com/SigmaHQ/sigma
+# (rules/windows/process_creation). Kept in standard Sigma format to show the
+# engine runs community rules with only field names it already understands.
+title: Net.EXE Privileged Group Modification
+id: slog-sigmahq-net-localgroup-add
+status: test
+description: Detects use of net.exe / net1.exe to add a member to a privileged
+  local group, a common hands-on-keyboard privilege-escalation action.
+references:
+  - https://github.com/SigmaHQ/sigma
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    EventID: 4688
+    NewProcessName|endswith:
+      - \net.exe
+      - \net1.exe
+  selection_cli:
+    CommandLine|contains|all:
+      - localgroup
+      - /add
+  selection_group:
+    CommandLine|contains:
+      - Administrators
+      - Remote Desktop Users
+  condition: selection_img and selection_cli and selection_group
+level: high
+tags:
+  - attack.privilege_escalation
+  - attack.t1078

@@ -1,0 +1,24 @@
+title: PowerShell Download Cradle
+id: slog-win-4104-ps-download-cradle
+status: stable
+description: PowerShell script block that downloads and executes remote content
+  in memory (classic IEX download cradle), frequently used to stage payloads.
+logsource:
+  product: windows
+  service: powershell
+detection:
+  download:
+    ScriptBlockText|contains:
+      - DownloadString
+      - DownloadFile
+      - Net.WebClient
+      - Invoke-WebRequest
+  execution:
+    ScriptBlockText|contains:
+      - IEX
+      - Invoke-Expression
+  condition: download and execution
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001
