@@ -1,0 +1,44 @@
+# SentinelLog main configuration
+# Copy of defaults. Secret values (tokens) live in config/secrets.yaml (gitignored).
+
+server:
+  host: "127.0.0.1"
+  port: 8000
+  # Shared secret agents must present. Override in secrets.yaml for real use.
+  agent_api_key: "change-me-dev-key"
+
+database:
+  path: "data/sentinel.db"
+
+detection:
+  rules_dir: "rules"
+  # Rules listed here are force-disabled regardless of their file contents.
+  disabled_rules: []
+
+correlation:
+  # How long related events are grouped into one incident (seconds).
+  window_seconds: 900
+  # Keys used to link events into the same incident, in priority order.
+  group_by:
+    - src_ip
+    - target_user
+
+alerting:
+  # Channels to send alerts through. Options: console, telegram, email.
+  channels:
+    - console
+  # Minimum severity (1-100) required to send an alert.
+  min_severity: 40
+  # Suppress duplicate alerts for the same incident for this many seconds.
+  dedup_seconds: 300
+
+response:
+  # If false, Block actions are logged only and never executed on the host.
+  enabled: false
+  # Accounts and IPs that must never be blocked/disabled.
+  safe_list_users:
+    - "Administrator"
+    - "riyan"
+  safe_list_ips:
+    - "127.0.0.1"
+    - "192.168.56.1"
