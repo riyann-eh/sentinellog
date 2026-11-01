@@ -164,8 +164,11 @@ class Incident:
     first_seen: datetime = field(default_factory=utcnow)
     last_seen: datetime = field(default_factory=utcnow)
     detection_ids: list[str] = field(default_factory=list)
+    event_ids: list[str] = field(default_factory=list)       # timeline members
     stages: list[str] = field(default_factory=list)   # named kill-chain stages
+    identifiers: list[str] = field(default_factory=list)     # linked IPs/users
     mitre: list[str] = field(default_factory=list)
+    alerted_severity: int = 0          # severity at last alert (for dedup/escalation)
     incident_id: str = field(default_factory=new_id)
 
     def to_row(self) -> dict[str, Any]:
@@ -179,8 +182,11 @@ class Incident:
             "first_seen": to_iso(self.first_seen),
             "last_seen": to_iso(self.last_seen),
             "detection_ids_json": json.dumps(self.detection_ids),
+            "event_ids_json": json.dumps(self.event_ids),
             "stages_json": json.dumps(self.stages),
+            "identifiers_json": json.dumps(self.identifiers),
             "mitre_json": json.dumps(self.mitre),
+            "alerted_severity": self.alerted_severity,
         }
 
     @classmethod
@@ -195,8 +201,11 @@ class Incident:
             first_seen=from_iso(row["first_seen"]),
             last_seen=from_iso(row["last_seen"]),
             detection_ids=json.loads(row["detection_ids_json"]) if row["detection_ids_json"] else [],
+            event_ids=json.loads(row["event_ids_json"]) if row["event_ids_json"] else [],
             stages=json.loads(row["stages_json"]) if row["stages_json"] else [],
+            identifiers=json.loads(row["identifiers_json"]) if row["identifiers_json"] else [],
             mitre=json.loads(row["mitre_json"]) if row["mitre_json"] else [],
+            alerted_severity=row["alerted_severity"] if "alerted_severity" in row.keys() else 0,
         )
 
 

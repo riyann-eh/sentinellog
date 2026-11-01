@@ -66,8 +66,11 @@ CREATE TABLE IF NOT EXISTS incidents (
     first_seen         TEXT NOT NULL,
     last_seen          TEXT NOT NULL,
     detection_ids_json TEXT,
+    event_ids_json     TEXT,
     stages_json        TEXT,
-    mitre_json         TEXT
+    identifiers_json   TEXT,
+    mitre_json         TEXT,
+    alerted_severity   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_inc_group ON incidents(group_key, status);
 CREATE INDEX IF NOT EXISTS idx_inc_last ON incidents(last_seen);
@@ -258,11 +261,12 @@ class Storage:
             conn.execute(
                 """INSERT OR REPLACE INTO incidents
                    (incident_id, group_key, host, severity, status, title,
-                    first_seen, last_seen, detection_ids_json, stages_json,
-                    mitre_json)
+                    first_seen, last_seen, detection_ids_json, event_ids_json,
+                    stages_json, identifiers_json, mitre_json, alerted_severity)
                    VALUES (:incident_id, :group_key, :host, :severity, :status,
                            :title, :first_seen, :last_seen, :detection_ids_json,
-                           :stages_json, :mitre_json)""",
+                           :event_ids_json, :stages_json, :identifiers_json,
+                           :mitre_json, :alerted_severity)""",
                 inc.to_row(),
             )
 
@@ -282,6 +286,15 @@ class Storage:
         )
         row = cur.fetchone()
         return Incident.from_row(dict(row)) if row else None
+
+    def list_open_incidents(self, host: str | None = None) -> list[Incident]:
+        if host:
+            cur = self._conn.execute(
+                "SELECT * FROM incidents WHERE status = 'open' AND host = ?", (host,)
+            )
+        else:
+            cur = self._conn.execute("SELECT * FROM incidents WHERE status = 'open'")
+        return [Incident.from_row(dict(r)) for r in cur.fetchall()]
 
     def list_incidents(self, limit: int = 100, status: str | None = None) -> list[Incident]:
         if status:

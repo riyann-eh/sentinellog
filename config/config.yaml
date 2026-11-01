@@ -18,10 +18,13 @@ detection:
 correlation:
   # How long related events are grouped into one incident (seconds).
   window_seconds: 900
-  # Keys used to link events into the same incident, in priority order.
-  group_by:
-    - src_ip
-    - target_user
+  # Failed logons from one source IP within the window to flag brute force.
+  brute_force_threshold: 10
+  # Distinct destination ports probed by one source IP to flag a port scan.
+  recon_port_threshold: 5
+  # A single detection at or above this severity can open a new incident.
+  # Lower-severity detections only attach to an incident that already exists.
+  trigger_severity: 50
 
 alerting:
   # Channels to send alerts through. Options: console, telegram, email.
