@@ -60,6 +60,13 @@ def build_pipeline(storage: Storage) -> Pipeline:
     except Exception:
         pass
 
+    try:
+        from sentinel.alerting import AlertProcessor  # type: ignore
+        cfg = load_config()
+        pipeline.add(AlertProcessor(cfg))
+    except Exception as exc:
+        print(f"replay: alerting disabled: {exc}")
+
     return pipeline
 
 

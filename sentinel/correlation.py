@@ -210,7 +210,7 @@ class CorrelationEngine:
     def _title(self, inc: Incident) -> str:
         present = [STAGE_LABEL[s] for s in STAGE_ORDER if s in inc.stages]
         ip = next((i[3:] for i in inc.identifiers if i.startswith("ip:")), None)
-        chain = " \u2192 ".join(present) if present else "Suspicious activity"
+        chain = " -> ".join(present) if present else "Suspicious activity"
         who = f" from {ip}" if ip else ""
         return f"{chain} on {inc.host}{who}"
 
