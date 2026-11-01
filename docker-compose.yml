@@ -1,0 +1,35 @@
+# Run the SentinelLog server + dashboard with one command:
+#
+#     docker compose up --build
+#
+# The server listens on :8000, the dashboard on :8501. Agents (running on the
+# monitored Windows machines) ship events to http://<this-host>:8000.
+#
+# The database and config are bind-mounted so data survives restarts and you can
+# edit rules/config without rebuilding.
+
+services:
+  server:
+    build: .
+    command: python -m uvicorn server.app:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./rules:/app/rules
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    command: python -m streamlit run dashboard/app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true
+    ports:
+      - "8501:8501"
+    environment:
+      # Reach the server by its compose service name.
+      SENTINEL_SERVER_URL: "http://server:8000"
+    volumes:
+      - ./config:/app/config
+    depends_on:
+      - server
+    restart: unless-stopped

@@ -1,0 +1,30 @@
+<!--
+  Minimal Sysmon config for SentinelLog demos.
+
+  Captures just what the detection/correlation rules use:
+    - ProcessCreate (Event ID 1)  : command lines for net.exe / powershell etc.
+    - NetworkConnect (Event ID 3) : inbound/outbound connections used to spot
+                                     the attacker's port scan (recon stage).
+  Keep it small so the log stays readable during a live demo. For production,
+  swap in a fuller config such as SwiftOnSecurity's sysmon-config.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <EventFiltering>
+
+    <!-- Log every process creation (command lines matter for detection). -->
+    <RuleGroup name="proc" groupRelation="or">
+      <ProcessCreate onmatch="exclude">
+        <!-- exclude very noisy, benign system processes -->
+        <Image condition="is">C:\Windows\System32\SearchProtocolHost.exe</Image>
+        <Image condition="is">C:\Windows\System32\SearchFilterHost.exe</Image>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- Log network connections (used to detect the port scan). -->
+    <RuleGroup name="net" groupRelation="or">
+      <NetworkConnect onmatch="exclude" />
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>
