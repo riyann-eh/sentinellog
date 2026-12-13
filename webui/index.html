@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SentinelLog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== Raycast "midnight command center" tokens ===== */
+:root{
+  --canvas:#040506; --card:#07080a; --well:#111214; --badge:#1b1c1e;
+  --border:#363739; --slate:#2f3031; --smoke:#6a6b6c; --ash:#9c9c9d;
+  --mist:#e6e6e6; --iron:#454647; --white:#ffffff;
+  --coral:#ff6363; --ember:#452324; --green:#59d499; --info:#56c2ff;
+  --crit:#ff6363; --high:#ff9f43; --med:#f5c451; --low:#59d499;
+  --ui:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  --key:rgba(255,255,255,0.05) 0 1px 0 0 inset, rgba(255,255,255,0.12) 0 0 0 1px, rgba(0,0,0,0.30) 0 -1px 0 0 inset;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{background:var(--canvas);color:var(--mist);font-family:var(--ui);font-size:14px;
+  -webkit-font-smoothing:antialiased;overflow:hidden}
+a{color:inherit;text-decoration:none}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--canvas)}
+::-webkit-scrollbar-thumb{background:var(--slate);border-radius:8px;border:2px solid var(--canvas)}
+::-webkit-scrollbar-thumb:hover{background:var(--smoke)}
+
+/* ===== shell ===== */
+.app{display:grid;grid-template-columns:248px 1fr;height:100vh}
+.sidebar{background:var(--card);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:18px 14px;gap:6px}
+.main{overflow-y:auto;padding:18px 26px 48px}
+
+/* brand */
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.diamond{width:16px;height:16px;background:var(--coral);border-radius:3px;
+  transform:rotate(45deg);box-shadow:0 0 14px 1px rgba(255,99,99,.55)}
+.brand .wm{color:var(--white);font-weight:600;font-size:15px;letter-spacing:.2px}
+.brand .wm .dim{color:var(--smoke);font-weight:500}
+
+/* nav */
+.navlabel{color:var(--smoke);font-family:var(--mono);font-size:11px;
+  text-transform:uppercase;letter-spacing:.9px;padding:8px 8px 4px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;
+  color:var(--ash);font-size:14px;font-weight:500;border:1px solid transparent;cursor:pointer}
+.nav a .ic{width:16px;text-align:center;color:var(--smoke);font-family:var(--mono)}
+.nav a:hover{background:var(--well)}
+.nav a.active{background:var(--well);border-color:var(--border);color:var(--white)}
+.nav a.active .ic{color:var(--coral)}
+
+.sb-spacer{flex:1}
+
+/* connection panel */
+.conn{background:var(--well);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.conn .hd{display:flex;align-items:center;gap:8px;color:var(--white);font-weight:600;font-size:13px;margin-bottom:8px}
+.conn .row{display:flex;align-items:center;margin:5px 0;font-family:var(--mono);font-size:12px}
+.conn .row .k{color:var(--smoke);text-transform:uppercase;letter-spacing:.5px;font-size:11px}
+.conn .row .v{color:var(--mist);margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+/* ===== command bar ===== */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:12px 18px;box-shadow:var(--key);margin-bottom:22px}
+.topbar .eyebrow{color:var(--smoke);font-family:var(--mono);font-size:11px;
+  text-transform:uppercase;letter-spacing:.9px}
+.topbar h1{margin:2px 0 0;color:var(--white);font-size:22px;font-weight:600}
+.topmeta{display:flex;gap:20px;font-family:var(--mono);font-size:12px;color:var(--smoke);text-align:right}
+.topmeta b{display:block;color:var(--mist);font-weight:500;font-size:15px;margin-top:2px}
+.topmeta .live{color:var(--coral)}
+
+/* ===== cards / grid ===== */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:22px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px}
+.card{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--key)}
+.card h3{margin:0 0 14px;color:var(--white);font-size:16px;font-weight:600}
+.metric .lbl{color:var(--smoke);font-family:var(--mono);font-size:11px;
+  text-transform:uppercase;letter-spacing:.9px}
+.metric .val{color:var(--white);font-family:var(--mono);font-size:42px;font-weight:600;
+  line-height:1;margin-top:14px}
+.section-eyebrow{color:var(--smoke);font-family:var(--mono);font-size:11px;
+  text-transform:uppercase;letter-spacing:.9px;margin:0 0 10px}
+
+/* ===== badges / pills ===== */
+.badge{display:inline-block;border-radius:6px;padding:2px 9px;font-family:var(--mono);
+  font-size:12px;font-weight:500;white-space:nowrap;line-height:1.5}
+.pill{display:inline-flex;align-items:center;border-radius:9999px;padding:4px 12px;
+  margin:0 6px 6px 0;background:var(--well);border:1px solid var(--border);
+  color:var(--ash);font-family:var(--mono);font-size:12px}
+.pill.stage{color:var(--mist)}
+.score{font-family:var(--mono);font-weight:600;line-height:1}
+
+/* ===== tables ===== */
+.tablewrap{border:1px solid var(--border);border-radius:12px;overflow:auto;
+  box-shadow:var(--key);max-height:62vh}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+thead th{position:sticky;top:0;background:var(--well);color:var(--ash);text-align:left;
+  font-weight:500;text-transform:uppercase;letter-spacing:.5px;font-size:11px;
+  padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap;z-index:1}
+tbody td{color:var(--mist);padding:6px 12px;border-bottom:1px solid rgba(54,55,57,.45);
+  max-width:460px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(17,18,20,.7)}
+tbody tr.clickable{cursor:pointer}
+
+/* ===== bar charts (pure CSS) ===== */
+.bars{display:flex;flex-direction:column;gap:12px}
+.bar-row{display:grid;grid-template-columns:86px 1fr 40px;align-items:center;gap:12px}
+.bar-row .name{font-family:var(--mono);font-size:12px;color:var(--ash);text-transform:uppercase;letter-spacing:.4px}
+.bar-track{height:14px;background:var(--well);border-radius:6px;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px}
+.bar-row .cnt{font-family:var(--mono);font-size:12px;color:var(--mist);text-align:right}
+
+/* ===== list rows ===== */
+.listrow{display:flex;align-items:center;gap:14px;padding:11px 2px;border-bottom:1px solid rgba(54,55,57,.5)}
+.listrow:last-child{border-bottom:none}
+.listrow .t{color:var(--white);font-weight:500}
+.listrow .m{color:var(--smoke);font-family:var(--mono);font-size:12px}
+
+/* ===== buttons / inputs ===== */
+button.btn{background:var(--mist);color:var(--iron);border:1px solid var(--mist);
+  border-radius:8px;font-family:var(--ui);font-weight:500;font-size:14px;
+  padding:8px 14px;cursor:pointer}
+button.btn:hover{background:var(--white);border-color:var(--white)}
+button.btn.block{background:var(--ember);color:var(--coral);border:1px solid var(--coral)}
+button.btn.block:hover{background:#5a2d2f}
+input,select{background:var(--well);border:1px solid var(--border);border-radius:8px;
+  color:var(--white);font-family:var(--ui);font-size:14px;padding:8px 11px;outline:none}
+input::placeholder{color:var(--smoke)}
+input:focus,select:focus{border-color:var(--slate)}
+label.fld{display:flex;flex-direction:column;gap:5px;color:var(--ash);font-size:13px;font-weight:500}
+.filterbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:18px}
+
+/* detail */
+.detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:6px}
+.meta-line{color:var(--smoke);font-family:var(--mono);font-size:12px;margin:10px 0 4px}
+.actions-row{display:flex;gap:10px;margin:14px 0 20px}
+.empty{color:var(--smoke);font-family:var(--mono);font-size:13px;padding:10px 2px}
+.back{color:var(--ash);font-family:var(--mono);font-size:12px;cursor:pointer;margin-bottom:10px;display:inline-block}
+.back:hover{color:var(--white)}
+.stack>*{margin-bottom:22px}
+
+/* ===== added polish: taglines, subtitles, legend, footers ===== */
+.tagline{color:var(--smoke);font-family:var(--mono);font-size:11px;letter-spacing:.5px;
+  padding:0 8px 16px;margin-top:-8px}
+.subtitle{color:var(--ash);font-size:13px;margin-top:5px}
+.sidefoot{color:var(--smoke);font-family:var(--mono);font-size:10px;line-height:1.7;
+  letter-spacing:.4px;padding:12px 8px 2px;margin-top:12px;border-top:1px solid var(--border)}
+.lead{color:var(--ash);font-size:14px;line-height:1.65;margin:0 0 16px}
+.cap{color:var(--smoke);font-family:var(--mono);font-size:11px;letter-spacing:.3px;margin:-6px 0 14px}
+.tagrow{display:flex;flex-wrap:wrap;gap:8px}
+.legend-row{display:flex;align-items:center;gap:11px;padding:9px 2px;border-bottom:1px solid rgba(54,55,57,.5)}
+.legend-row:last-child{border-bottom:none}
+.legend-row .nm{font-family:var(--mono);font-size:13px;font-weight:500}
+.legend-row .rg{margin-left:auto;color:var(--smoke);font-family:var(--mono);font-size:12px}
+.appfoot{margin-top:30px;padding-top:16px;border-top:1px solid var(--border);
+  color:var(--smoke);font-family:var(--mono);font-size:11px;letter-spacing:.4px;
+  display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.appfoot .diamond{width:9px;height:9px;box-shadow:none;opacity:.9}
+.appfoot .sep{color:var(--slate)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="diamond"></span><span class="wm">Sentinel<span class="dim">Log</span></span></div>
+    <div class="tagline">Detect · Correlate · Respond</div>
+    <div class="navlabel">Views</div>
+    <nav class="nav" id="nav">
+      <a data-page="overview" class="active"><span class="ic">▚</span>Overview</a>
+      <a data-page="incidents"><span class="ic">◈</span>Incidents</a>
+      <a data-page="search"><span class="ic">⌕</span>Search</a>
+      <a data-page="hosts"><span class="ic">▣</span>Hosts</a>
+      <a data-page="live"><span class="ic">≈</span>Live events</a>
+    </nav>
+    <div class="sb-spacer"></div>
+    <div class="conn" id="conn">
+      <div class="hd"><span class="dot" style="background:var(--smoke)"></span>Connecting…</div>
+    </div>
+    <div class="sidefoot">
+      <div>v1.0 · Sigma + MITRE ATT&amp;CK</div>
+      <div>Agent → Server → Dashboard</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><div class="eyebrow" id="pageEyebrow">SECURITY</div><h1 id="pageTitle">Overview</h1>
+        <div class="subtitle" id="pageSub"></div></div>
+      <div class="topmeta" id="topmeta"></div>
+    </div>
+    <div id="view"><div class="empty">Loading…</div></div>
+    <footer class="appfoot">
+      <span class="diamond"></span>
+      <span>SentinelLog — real-time SIEM for Windows</span>
+      <span class="sep">·</span>
+      <span>Sigma detection + MITRE ATT&amp;CK correlation</span>
+      <span class="sep">·</span>
+      <span>Python · FastAPI · SQLite FTS5</span>
+    </footer>
+  </main>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+const SEV = {CRITICAL:'var(--crit)', HIGH:'var(--high)', MEDIUM:'var(--med)', LOW:'var(--low)'};
+const SEV_HEX = {CRITICAL:'#ff6363', HIGH:'#ff9f43', MEDIUM:'#f5c451', LOW:'#59d499'};
+const STATUS = {open:'#ff9f43', blocked:'#59d499', closed:'#6a6b6c'};
+const $ = sel => document.querySelector(sel);
+const esc = v => (v===null||v===undefined?'':String(v)).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function band(s){ s=+s||0; return s>=90?'CRITICAL':s>=70?'HIGH':s>=40?'MEDIUM':'LOW'; }
+function sevBadge(s){ const b=band(s), c=SEV_HEX[b];
+  return `<span class="badge" style="background:${c}26;color:${c};border:1px solid ${c}40">${b} ${+s||0}</span>`; }
+function sevLabelBadge(b){ const c=SEV_HEX[b]||'#6a6b6c';
+  return `<span class="badge" style="background:${c}26;color:${c};border:1px solid ${c}40">${esc(b)}</span>`; }
+function statusPill(st){ const c=STATUS[(st||'').toLowerCase()]||'#6a6b6c';
+  return `<span class="badge" style="background:${c}26;color:${c};border:1px solid ${c}40">${esc(st)}</span>`; }
+function scoreNum(s){ const b=band(s), c=SEV_HEX[b];
+  return `<span class="score" style="color:${c};font-size:44px">${+s||0}</span>`
+    + `<span class="section-eyebrow" style="display:inline;margin-left:10px">/100 · ${b}</span>`; }
+function hostDot(online){ const c=online?'var(--green)':'var(--smoke)';
+  return `<span><span class="dot" style="background:${c};margin-right:7px"></span>`
+    + `<span style="color:${c};font-family:var(--mono);font-size:12px">${online?'online':'offline'}</span></span>`; }
+function pills(items, stage){ const cls=stage?'pill stage':'pill';
+  if(!items||!items.length) return `<div style="margin:4px 0 10px"><span class="pill">—</span></div>`;
+  return `<div style="margin:4px 0 10px">`+items.map(x=>`<span class="${cls}">${esc(x)}</span>`).join('')+`</div>`; }
+function fmtTs(iso){ if(!iso) return ''; return String(iso).replace('T',' ').replace('Z','').slice(0,19); }
+
+async function api(path, opts){
+  const r = await fetch('/api'+path, opts);
+  const txt = await r.text();
+  let data; try{ data = txt?JSON.parse(txt):null; }catch(e){ data = {error:txt}; }
+  if(!r.ok) throw new Error((data && data.error || data && data.detail) || ('HTTP '+r.status));
+  return data;
+}
+function monoTable(cols, rows){
+  const head = cols.map(c=>`<th>${esc(c)}</th>`).join('');
+  const body = rows.map(r=>'<tr>'+r.map(c=>`<td title="${esc(stripTags(c))}">${c}</td>`).join('')+'</tr>').join('');
+  return `<div class="tablewrap"><table><thead><tr>${head}</tr></thead><tbody>${body||''}</tbody></table></div>`;
+}
+function stripTags(s){ return String(s).replace(/<[^>]*>/g,''); }
+
+// ---------------------------------------------------------------------------
+// state + routing
+// ---------------------------------------------------------------------------
+const PAGES = {
+  overview:{title:'Overview', eyebrow:'SECURITY', sub:'Real-time detection across your monitored Windows hosts'},
+  incidents:{title:'Incidents', eyebrow:'TRIAGE', sub:'Correlated, scored, and ready to triage'},
+  search:{title:'Search the archive', eyebrow:'FORENSICS', sub:'Full-text and structured search over every archived event'},
+  hosts:{title:'Monitored hosts', eyebrow:'FLEET', sub:'Agents reporting into the central server'},
+  live:{title:'Live event feed', eyebrow:'STREAM', sub:'Events as they arrive, refreshed every 5 seconds'},
+};
+let current = 'overview';
+let refreshTimer = null;
+
+document.getElementById('nav').addEventListener('click', e => {
+  const a = e.target.closest('a[data-page]'); if(!a) return;
+  go(a.dataset.page);
+});
+function setActiveNav(p){
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active', a.dataset.page===p));
+}
+function go(page){
+  current = page;
+  setActiveNav(page);
+  $('#pageTitle').textContent = PAGES[page].title;
+  $('#pageEyebrow').textContent = PAGES[page].eyebrow;
+  $('#pageSub').textContent = PAGES[page].sub || '';
+  if(refreshTimer){ clearInterval(refreshTimer); refreshTimer=null; }
+  render(page);
+  if(page==='overview') refreshTimer=setInterval(()=>render('overview', true), 5000);
+  if(page==='live') refreshTimer=setInterval(()=>renderLive(true), 5000);
+}
+
+// ---------------------------------------------------------------------------
+// connection panel + topbar meta
+// ---------------------------------------------------------------------------
+async function refreshHealth(){
+  try{
+    const h = await api('/health');
+    const mode = h.response_enabled ? 'LIVE':'SIMULATED';
+    $('#conn').innerHTML =
+      `<div class="hd"><span class="dot" style="background:var(--green)"></span>Connected</div>`
+      +`<div class="row"><span class="k">events</span><span class="v">${h.events}</span></div>`
+      +`<div class="row"><span class="k">incidents</span><span class="v">${h.incidents}</span></div>`
+      +`<div class="row"><span class="k">hosts</span><span class="v">${h.hosts}</span></div>`
+      +`<div class="row"><span class="k">response</span><span class="v" style="color:${h.response_enabled?'var(--coral)':'var(--ash)'}">${mode}</span></div>`;
+    $('#topmeta').innerHTML =
+      `<span>events<b>${h.events}</b></span><span>incidents<b>${h.incidents}</b></span>`
+      +`<span>hosts<b>${h.hosts}</b></span>`
+      +`<span>response<b class="${h.response_enabled?'live':''}">${mode}</b></span>`;
+    return h;
+  }catch(e){
+    $('#conn').innerHTML =
+      `<div class="hd"><span class="dot" style="background:var(--coral)"></span>Disconnected</div>`
+      +`<div class="row"><span class="k" style="font-family:var(--ui);text-transform:none">${esc(e.message)}</span></div>`;
+    $('#topmeta').innerHTML = '';
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// pages
+// ---------------------------------------------------------------------------
+async function render(page, silent){
+  if(page==='overview') return renderOverview(silent);
+  if(page==='incidents') return renderIncidents();
+  if(page==='search') return renderSearch();
+  if(page==='hosts') return renderHosts();
+  if(page==='live') return renderLive();
+}
+
+async function renderOverview(silent){
+  if(!silent) $('#view').innerHTML = '<div class="empty">Loading…</div>';
+  try{
+    const [h, incidents, events] = await Promise.all([
+      api('/health'), api('/incidents?limit=500'), api('/events?limit=500')
+    ]);
+    const open = incidents.filter(i=>i.status==='open').length;
+    const crit = incidents.filter(i=>i.severity>=90).length;
+
+    const counts = {CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0};
+    incidents.forEach(i=>counts[band(i.severity)]++);
+    const maxc = Math.max(1, ...Object.values(counts));
+    const sevBars = ['CRITICAL','HIGH','MEDIUM','LOW'].map(b=>`
+      <div class="bar-row"><div class="name">${b}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${counts[b]/maxc*100}%;background:${SEV_HEX[b]}"></div></div>
+        <div class="cnt">${counts[b]}</div></div>`).join('');
+
+    const etc = {};
+    events.forEach(e=>{ etc[e.event_type]=(etc[e.event_type]||0)+1; });
+    const etEntries = Object.entries(etc).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    const maxe = Math.max(1, ...etEntries.map(x=>x[1]));
+    const etBars = etEntries.length? etEntries.map(([k,v])=>`
+      <div class="bar-row"><div class="name">${esc(k)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${v/maxe*100}%;background:var(--ash)"></div></div>
+        <div class="cnt">${v}</div></div>`).join('') : '<div class="empty">No events yet.</div>';
+
+    const newest = incidents.slice(0,8).map(i=>`
+      <div class="listrow"><div>${sevBadge(i.severity)}</div>
+        <div style="flex:1"><div class="t">${esc(i.title)}</div>
+          <div class="m">${esc(i.status)} · ${fmtTs(i.last_seen)} · ${i.event_count} events</div></div>
+        <div>${statusPill(i.status)}</div></div>`).join('') || '<div class="empty">No incidents yet. Replay the sample attack or run the agent.</div>';
+
+    $('#view').innerHTML = `
+      <div class="grid4">
+        <div class="card metric"><div class="lbl">Events</div><div class="val">${h.events}</div></div>
+        <div class="card metric"><div class="lbl">Incidents</div><div class="val">${h.incidents}</div></div>
+        <div class="card metric"><div class="lbl">Open incidents</div><div class="val">${open}</div></div>
+        <div class="card metric"><div class="lbl">Critical</div><div class="val" style="color:${crit?'var(--coral)':'var(--white)'}">${crit}</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>Incidents by severity</h3>
+          <div class="cap">Open and historical incidents grouped by band</div>
+          <div class="bars">${sevBars}</div></div>
+        <div class="card"><h3>Events by type</h3>
+          <div class="cap">Most common sources in the current window</div>
+          <div class="bars">${etBars}</div></div>
+      </div>
+      <div class="card"><h3>Newest incidents</h3>${newest}</div>
+      <div class="grid2" style="margin-top:22px">
+        <div class="card"><h3>About SentinelLog</h3>
+          <p class="lead">SentinelLog reads Windows security logs in real time, matches them against
+          Sigma detection rules, and correlates related events into a single scored incident — so one
+          attack reads as one clear story instead of a thousand scattered alerts.</p>
+          <div class="tagrow">${['Python','FastAPI','Sigma rules','MITRE ATT&CK','SQLite FTS5','Agent → Server']
+            .map(t=>`<span class="pill">${t}</span>`).join('')}</div>
+        </div>
+        <div class="card"><h3>Severity bands</h3>
+          <div class="cap">How an incident's threat score maps to urgency</div>
+          ${[['CRITICAL','90–100'],['HIGH','70–89'],['MEDIUM','40–69'],['LOW','0–39']].map(([b,r])=>
+            `<div class="legend-row"><span class="dot" style="background:${SEV_HEX[b]}"></span>`
+            +`<span class="nm" style="color:${SEV_HEX[b]}">${b}</span>`
+            +`<span class="rg">${r}</span></div>`).join('')}
+        </div>
+      </div>`;
+  }catch(e){
+    $('#view').innerHTML = `<div class="card"><div class="empty">Cannot load overview: ${esc(e.message)}</div></div>`;
+  }
+}
+
+let incidentFilter = 'all';
+async function renderIncidents(){
+  $('#view').innerHTML = '<div class="empty">Loading…</div>';
+  try{
+    const q = incidentFilter==='all' ? '' : '&status='+encodeURIComponent(incidentFilter);
+    const incidents = await api('/incidents?limit=200'+q);
+    const opts = ['all','open','blocked','closed'].map(s=>`<option value="${s}" ${s===incidentFilter?'selected':''}>${s}</option>`).join('');
+    const filter = `<div class="filterbar"><label class="fld">Status
+      <select id="statusSel">${opts}</select></label></div>`;
+    let body;
+    if(!incidents.length){ body = '<div class="empty">No incidents match.</div>'; }
+    else{
+      const rows = incidents.map(i=>[
+        sevBadge(i.severity), statusPill(i.status), esc(i.title), esc(i.host),
+        fmtTs(i.last_seen), String(i.event_count)
+      ]);
+      const head = ['severity','status','title','host','last seen','events'].map(c=>`<th>${c}</th>`).join('');
+      const trs = incidents.map((i,idx)=>`<tr class="clickable" data-id="${esc(i.incident_id)}">`+
+        rows[idx].map(c=>`<td>${c}</td>`).join('')+`</tr>`).join('');
+      body = `<div class="tablewrap"><table><thead><tr>${head}</tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+    $('#view').innerHTML = filter + body + `<div id="detail"></div>`;
+    $('#statusSel').addEventListener('change', e=>{ incidentFilter=e.target.value; renderIncidents(); });
+    document.querySelectorAll('tr.clickable').forEach(tr=>
+      tr.addEventListener('click', ()=>openIncident(tr.dataset.id)));
+  }catch(e){
+    $('#view').innerHTML = `<div class="card"><div class="empty">Cannot load incidents: ${esc(e.message)}</div></div>`;
+  }
+}
+
+async function openIncident(id){
+  const el = $('#detail');
+  el.innerHTML = '<div class="empty">Loading incident…</div>';
+  try{
+    const d = await api('/incidents/'+encodeURIComponent(id));
+    const inc = d.incident;
+    const timelineRows = (d.timeline||[]).map(e=>[
+      fmtTs(e.timestamp), esc(e.event_type), esc(e.source),
+      esc((e.fields||{}).EventID), esc(e.target_user), esc(e.src_ip),
+      esc((e.fields||{}).CommandLine || (e.fields||{}).ScriptBlockText || '')
+    ]);
+    const timeline = timelineRows.length
+      ? monoTable(['time','type','source','EventID','user','src_ip','detail'], timelineRows)
+      : '<div class="empty">No timeline events.</div>';
+
+    const detRows = (d.detections||[]).map(x=>[
+      sevBadge(x.severity), esc(x.rule_title), esc((x.mitre||[]).join(', ')), fmtTs(x.timestamp)
+    ]);
+    const detections = detRows.length
+      ? monoTable(['severity','rule','mitre','time'], detRows)
+      : '<div class="empty">No detections.</div>';
+
+    const actRows = (d.actions||[]).map(a=>[
+      esc(a.action), esc(a.target), statusPill(a.status), esc(a.detail), fmtTs(a.created_at)
+    ]);
+    const actions = actRows.length
+      ? monoTable(['action','target','status','detail','time'], actRows)
+      : '<div class="empty">No response actions yet.</div>';
+
+    el.innerHTML = `
+      <div class="stack" style="margin-top:22px">
+        <div class="card">
+          <span class="back" id="closeDetail">← back to list</span>
+          <div class="section-eyebrow">INCIDENT</div>
+          <h3 style="font-size:20px;margin:0 0 10px">${esc(inc.title)}</h3>
+          <div class="detail-head">${scoreNum(inc.severity)} ${statusPill(inc.status)}</div>
+          <div class="meta-line">host ${esc(inc.host)} &nbsp;·&nbsp; first ${fmtTs(inc.first_seen)} &nbsp;·&nbsp; last ${fmtTs(inc.last_seen)}</div>
+          <div class="section-eyebrow" style="margin-top:16px">ATTACK CHAIN</div>${pills(inc.stages,true)}
+          <div class="section-eyebrow">IDENTIFIERS</div>${pills(inc.identifiers)}
+          ${inc.mitre&&inc.mitre.length?`<div class="section-eyebrow">MITRE ATT&CK</div>${pills(inc.mitre)}`:''}
+          <div class="actions-row">
+            <button class="btn block" id="blockBtn">Block attacker</button>
+            <button class="btn" id="refreshBtn">Refresh</button>
+          </div>
+          <div id="respResult"></div>
+        </div>
+        <div class="card"><h3>Timeline</h3>${timeline}</div>
+        <div class="card"><h3>Detections</h3>${detections}</div>
+        <div class="card"><h3>Response actions</h3>${actions}</div>
+      </div>`;
+    el.scrollIntoView({behavior:'smooth', block:'start'});
+    $('#closeDetail').addEventListener('click', ()=>{ el.innerHTML=''; });
+    $('#refreshBtn').addEventListener('click', ()=>openIncident(id));
+    $('#blockBtn').addEventListener('click', async ()=>{
+      const btn = $('#blockBtn'); btn.disabled=true; btn.textContent='Blocking…';
+      try{
+        const res = await api('/incidents/'+encodeURIComponent(id)+'/respond', {method:'POST'});
+        $('#respResult').innerHTML =
+          `<div class="meta-line" style="color:var(--green)">Response triggered — incident now: ${esc(res.status)}</div>`;
+        openIncident(id);
+      }catch(e){
+        $('#respResult').innerHTML = `<div class="meta-line" style="color:var(--coral)">Block failed: ${esc(e.message)}</div>`;
+        btn.disabled=false; btn.textContent='Block attacker';
+      }
+    });
+  }catch(e){
+    el.innerHTML = `<div class="card"><div class="empty">Cannot load incident: ${esc(e.message)}</div></div>`;
+  }
+}
+
+async function renderSearch(){
+  $('#view').innerHTML = `
+    <div class="filterbar">
+      <label class="fld">Full-text<input id="f_q" placeholder="e.g. powershell"></label>
+      <label class="fld">Source IP<input id="f_ip" placeholder="10.0.0.66"></label>
+      <label class="fld">User<input id="f_user" placeholder="sysadmin"></label>
+      <label class="fld">Host<input id="f_host" placeholder="WIN-VM"></label>
+      <label class="fld">Event type<input id="f_type" placeholder="authentication"></label>
+      <label class="fld">Limit<input id="f_limit" type="number" value="200" min="10" max="2000" step="10" style="width:110px"></label>
+      <button class="btn" id="searchBtn">Search</button>
+    </div>
+    <div id="searchResults"><div class="empty">Enter filters and run a search.</div></div>`;
+  $('#searchBtn').addEventListener('click', doSearch);
+  $('#view').querySelectorAll('input').forEach(inp=>inp.addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();}));
+}
+async function doSearch(){
+  const p = new URLSearchParams();
+  const q=$('#f_q').value, ip=$('#f_ip').value, user=$('#f_user').value,
+        host=$('#f_host').value, type=$('#f_type').value, limit=$('#f_limit').value||200;
+  if(q)p.set('q',q); if(ip)p.set('src_ip',ip); if(user)p.set('target_user',user);
+  if(host)p.set('host',host); if(type)p.set('event_type',type); p.set('limit',limit);
+  const box = $('#searchResults'); box.innerHTML='<div class="empty">Searching…</div>';
+  try{
+    const hits = await api('/search?'+p.toString());
+    if(!hits.length){ box.innerHTML='<div class="empty">0 results.</div>'; return; }
+    const rows = hits.map(e=>[
+      fmtTs(e.timestamp), esc(e.host), esc(e.event_type), esc((e.fields||{}).EventID),
+      esc(e.target_user), esc(e.src_ip), esc(e.outcome)
+    ]);
+    box.innerHTML = `<div class="section-eyebrow">${hits.length} result(s)</div>`
+      + monoTable(['time','host','type','EventID','user','src_ip','outcome'], rows);
+  }catch(e){ box.innerHTML = `<div class="empty">Search failed: ${esc(e.message)}</div>`; }
+}
+
+async function renderHosts(){
+  $('#view').innerHTML = '<div class="empty">Loading…</div>';
+  try{
+    const hosts = await api('/hosts');
+    if(!hosts.length){ $('#view').innerHTML='<div class="card"><div class="empty">No hosts have reported yet.</div></div>'; return; }
+    const now = Date.now();
+    const rows = hosts.map(h=>{
+      let online=false; try{ online = (now - new Date(h.last_seen).getTime())/1000 < 60; }catch(e){}
+      return [esc(h.host), hostDot(online), esc(h.agent_id), esc(h.os), String(h.event_count??''), fmtTs(h.last_seen)];
+    });
+    $('#view').innerHTML = monoTable(['host','status','agent_id','os','events','last seen'], rows);
+  }catch(e){
+    $('#view').innerHTML = `<div class="card"><div class="empty">Cannot load hosts: ${esc(e.message)}</div></div>`;
+  }
+}
+
+async function renderLive(silent){
+  if(!silent) $('#view').innerHTML = `
+    <div class="filterbar"><label class="fld">Filter by host (optional)
+      <input id="liveHost" placeholder="WIN-VM"></label></div>
+    <div id="liveCap" class="section-eyebrow"></div>
+    <div id="liveTable"><div class="empty">Loading…</div></div>`;
+  const hostVal = ($('#liveHost')||{}).value || '';
+  try{
+    const events = await api('/events?limit=200'+(hostVal?('&host='+encodeURIComponent(hostVal)):''));
+    if($('#liveHost') && !$('#liveHost')._bound){
+      $('#liveHost')._bound=true;
+      $('#liveHost').addEventListener('input', ()=>renderLive(true));
+    }
+    $('#liveCap').textContent = `Showing ${events.length} most recent events · auto-refresh every 5s`;
+    const rows = events.map(e=>[
+      fmtTs(e.timestamp), esc(e.host), esc(e.event_type), esc((e.fields||{}).EventID),
+      esc(e.target_user), esc(e.src_ip), esc(e.outcome)
+    ]);
+    $('#liveTable').innerHTML = monoTable(['time','host','type','EventID','user','src_ip','outcome'], rows);
+  }catch(e){
+    if($('#liveTable')) $('#liveTable').innerHTML = `<div class="empty">Cannot load events: ${esc(e.message)}</div>`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// boot
+// ---------------------------------------------------------------------------
+(async function(){
+  await refreshHealth();
+  setInterval(refreshHealth, 5000);
+  go('overview');
+})();
+</script>
+</body>
+</html>

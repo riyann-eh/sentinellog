@@ -17,6 +17,7 @@ data/*.db-shm
 data/*.db-wal
 data/*spool*.jsonl
 data/demo_attack.jsonl
+data/test_attack.jsonl
 *.log
 
 # Secrets / local config overrides
@@ -33,3 +34,18 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Local documentation variants (keep main README.md and docs/)
+QUICK_START.txt
+README_SIMPLE.md
+UNDERSTAND_YOUR_PROJECT.md
+START_HERE.ps1
+
+# Project report source files (keep only PDF in docs/)
+SentinelLog.pptx
+SentinelLog_Project_Report.docx
+
+# Local development scripts
+scripts/demo_reset.ps1
+scripts/demo_start.ps1
+scripts/run_attack.ps1

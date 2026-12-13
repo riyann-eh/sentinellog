@@ -14,6 +14,9 @@ Pages:
   Search       - full-text + structured search over the archive
   Hosts        - monitored machines with online/offline status
   Live events  - auto-refreshing recent-event feed
+
+Styling lives in ``dashboard/theme.py`` (Raycast dark design system). This file
+stays about layout and data; it makes no behaviour or API changes.
 """
 
 from __future__ import annotations
@@ -32,9 +35,11 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.api import ApiClient
+from dashboard import theme as th
 from sentinel.config import load_config
 
 st.set_page_config(page_title="SentinelLog", page_icon="🛡", layout="wide")
+th.inject()
 
 _cfg = load_config()
 DEFAULT_URL = os.environ.get("SENTINEL_SERVER_URL") or _cfg.get("dashboard.server_url", "http://127.0.0.1:8000")
@@ -62,22 +67,9 @@ def require_login() -> None:
 
 require_login()
 
-SEVERITY_COLORS = {"CRITICAL": "#b00020", "HIGH": "#e65100", "MEDIUM": "#f9a825", "LOW": "#2e7d32"}
-
-
-def band(sev: int) -> str:
-    if sev >= 90:
-        return "CRITICAL"
-    if sev >= 70:
-        return "HIGH"
-    if sev >= 40:
-        return "MEDIUM"
-    return "LOW"
-
-
-def sev_badge(sev: int) -> str:
-    b = band(sev)
-    return f"<span style='background:{SEVERITY_COLORS[b]};color:white;padding:2px 8px;border-radius:4px;font-weight:600'>{b} {sev}</span>"
+# Severity helpers live in the theme module (single source of truth).
+band = th.band
+sev_badge = th.sev_badge
 
 
 def fmt_ts(iso: str) -> str:
@@ -126,36 +118,55 @@ def page_overview():
     def live_metrics():
         h = client.health()
         incidents = client.incidents(limit=500)
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Events", h["events"])
-        c2.metric("Incidents", h["incidents"])
         open_count = sum(1 for i in incidents if i["status"] == "open")
-        c3.metric("Open incidents", open_count)
         crit = sum(1 for i in incidents if i["severity"] >= 90)
-        c4.metric("Critical", crit)
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.markdown(th.metric_card("Events", h["events"]), unsafe_allow_html=True)
+        c2.markdown(th.metric_card("Incidents", h["incidents"]), unsafe_allow_html=True)
+        c3.markdown(th.metric_card("Open incidents", open_count), unsafe_allow_html=True)
+        c4.markdown(
+            th.metric_card("Critical", crit, accent=(th.CORAL if crit else None)),
+            unsafe_allow_html=True,
+        )
+
+        st.write("")
 
         if incidents:
             df = pd.DataFrame(incidents)
             df["band"] = df["severity"].apply(band)
-            st.subheader("Incidents by severity")
-            st.bar_chart(df["band"].value_counts())
+
+            col_a, col_b = st.columns(2)
+            with col_a:
+                st.subheader("Incidents by severity")
+                counts = df["band"].value_counts().to_dict()
+                st.altair_chart(th.severity_chart(counts), width="stretch")
+            with col_b:
+                events = client.events(limit=500)
+                st.subheader("Events by type")
+                if events:
+                    edf = pd.DataFrame(events)
+                    st.altair_chart(
+                        th.event_type_chart(edf["event_type"].value_counts()),
+                        width="stretch",
+                    )
+                else:
+                    st.caption("No events yet.")
 
             st.subheader("Newest incidents")
+            rows = []
             for inc in incidents[:8]:
-                st.markdown(
-                    f"{sev_badge(inc['severity'])} &nbsp; **{inc['title']}** "
-                    f"<br><small>{inc['status']} &middot; {fmt_ts(inc['last_seen'])} "
-                    f"&middot; {inc['event_count']} events</small>",
-                    unsafe_allow_html=True,
+                rows.append(
+                    "<div class='sl-list-row'>"
+                    f"<div>{sev_badge(inc['severity'])}</div>"
+                    f"<div style='flex:1'><span class='t'>{th._esc(inc['title'])}</span><br>"
+                    f"<span class='m'>{th._esc(inc['status'])} · {fmt_ts(inc['last_seen'])} "
+                    f"· {inc['event_count']} events</span></div>"
+                    "</div>"
                 )
+            th.card("".join(rows))
         else:
             st.info("No incidents yet. Replay the sample attack or run the agent.")
-
-        events = client.events(limit=500)
-        if events:
-            edf = pd.DataFrame(events)
-            st.subheader("Events by type")
-            st.bar_chart(edf["event_type"].value_counts())
 
     live_metrics()
 
@@ -171,17 +182,18 @@ def page_incidents():
         st.info("No incidents match.")
         return
 
-    table = pd.DataFrame([{
-        "severity": i["severity"],
-        "band": band(i["severity"]),
-        "status": i["status"],
-        "title": i["title"],
-        "host": i["host"],
-        "last_seen": fmt_ts(i["last_seen"]),
-        "events": i["event_count"],
-        "id": i["incident_id"],
-    } for i in incidents])
-    st.dataframe(table.drop(columns=["id"]), width="stretch", hide_index=True)
+    headers = ["severity", "status", "title", "host", "last seen", "events"]
+    rows = []
+    for i in incidents:
+        rows.append([
+            sev_badge(i["severity"]),
+            th.status_pill(i["status"]),
+            th._esc(i["title"]),
+            th._esc(i["host"]),
+            th._esc(fmt_ts(i["last_seen"])),
+            th._esc(i["event_count"]),
+        ])
+    st.markdown(th.html_table(headers, rows), unsafe_allow_html=True)
 
     labels = {f"[{i['severity']}] {i['title'][:70]}": i["incident_id"] for i in incidents}
     choice = st.selectbox("Open incident", list(labels.keys()))
@@ -194,23 +206,27 @@ def render_incident_detail(incident_id: str):
     inc = detail["incident"]
 
     st.markdown("---")
-    st.markdown(f"### {inc['title']}")
-    st.markdown(sev_badge(inc["severity"]) + f" &nbsp; status: **{inc['status']}**",
-                unsafe_allow_html=True)
 
-    c1, c2, c3 = st.columns(3)
-    c1.write(f"**Host:** {inc['host']}")
-    c2.write(f"**First seen:** {fmt_ts(inc['first_seen'])}")
-    c3.write(f"**Last seen:** {fmt_ts(inc['last_seen'])}")
-
-    st.write("**Attack chain:** " + "  ->  ".join(inc["stages"]))
-    st.write("**Identifiers:** " + ", ".join(inc["identifiers"]))
+    # Header card: title, severity score, status, meta, chain, identifiers, mitre.
+    meta = (
+        f"<div class='sl-eyebrow'>INCIDENT</div>"
+        f"<h3 style='margin:4px 0 8px'>{th._esc(inc['title'])}</h3>"
+        f"<div style='display:flex;align-items:center;gap:16px;margin-bottom:12px'>"
+        f"{th.score_number(inc['severity'])} &nbsp; {th.status_pill(inc['status'])}</div>"
+        f"<div class='m' style='color:{th.SMOKE};font-family:{th.FONT_MONO};font-size:12px'>"
+        f"host {th._esc(inc['host'])} &nbsp;·&nbsp; first {fmt_ts(inc['first_seen'])} "
+        f"&nbsp;·&nbsp; last {fmt_ts(inc['last_seen'])}</div>"
+        f"<div class='sl-eyebrow' style='margin-top:16px'>ATTACK CHAIN</div>"
+        f"{th.pills(inc['stages'])}"
+        f"<div class='sl-eyebrow'>IDENTIFIERS</div>{th.pills(inc['identifiers'])}"
+    )
     if inc["mitre"]:
-        st.write("**MITRE ATT&CK:** " + ", ".join(inc["mitre"]))
+        meta += f"<div class='sl-eyebrow'>MITRE ATT&CK</div>{th.pills(inc['mitre'])}"
+    th.card(meta)
 
-    # response controls
+    # Response controls (real Streamlit buttons; keyed so CSS can style Block).
     rc1, rc2, _ = st.columns([1, 1, 4])
-    if rc1.button("Block attacker", type="primary", key=f"block-{incident_id}"):
+    if rc1.button("Block attacker", key=f"block-{incident_id}"):
         res = client.respond(incident_id)
         st.success(f"Response triggered. Incident now: {res['status']}")
         st.json(res["actions"])
@@ -229,30 +245,36 @@ def render_incident_detail(incident_id: str):
             "src_ip": e["src_ip"],
             "detail": e["fields"].get("CommandLine") or e["fields"].get("ScriptBlockText") or "",
         } for e in timeline])
-        st.dataframe(tdf, width='stretch', hide_index=True)
+        st.markdown(th.mono_table(tdf), unsafe_allow_html=True)
 
     st.subheader("Detections")
     dets = detail["detections"]
     if dets:
-        ddf = pd.DataFrame([{
-            "severity": d["severity"],
-            "rule": d["rule_title"],
-            "mitre": ", ".join(d["mitre"]),
-            "time": fmt_ts(d["timestamp"]),
-        } for d in dets])
-        st.dataframe(ddf, width='stretch', hide_index=True)
+        headers = ["severity", "rule", "mitre", "time"]
+        rows = []
+        for d in dets:
+            rows.append([
+                sev_badge(d["severity"]),
+                th._esc(d["rule_title"]),
+                th._esc(", ".join(d["mitre"])),
+                th._esc(fmt_ts(d["timestamp"])),
+            ])
+        st.markdown(th.html_table(headers, rows), unsafe_allow_html=True)
 
     actions = detail["actions"]
     if actions:
         st.subheader("Response actions")
-        adf = pd.DataFrame([{
-            "action": a["action"],
-            "target": a["target"],
-            "status": a["status"],
-            "detail": a["detail"],
-            "time": fmt_ts(a["created_at"]),
-        } for a in actions])
-        st.dataframe(adf, width='stretch', hide_index=True)
+        headers = ["action", "target", "status", "detail", "time"]
+        rows = []
+        for a in actions:
+            rows.append([
+                th._esc(a["action"]),
+                th._esc(a["target"]),
+                th.status_pill(a["status"]),
+                th._esc(a["detail"]),
+                th._esc(fmt_ts(a["created_at"])),
+            ])
+        st.markdown(th.html_table(headers, rows), unsafe_allow_html=True)
 
 
 # -- Search --------------------------------------------------------------
@@ -268,7 +290,7 @@ def page_search():
     event_type = c5.text_input("Event type")
     limit = c6.number_input("Limit", min_value=10, max_value=2000, value=200, step=10)
 
-    if st.button("Search", type="primary"):
+    if st.button("Search"):
         hits = client.search(q=q, src_ip=src_ip, target_user=target_user,
                              host=host, event_type=event_type, limit=int(limit))
         st.caption(f"{len(hits)} result(s)")
@@ -282,7 +304,7 @@ def page_search():
                 "src_ip": e["src_ip"],
                 "outcome": e["outcome"],
             } for e in hits])
-            st.dataframe(df, width='stretch', hide_index=True)
+            st.markdown(th.mono_table(df), unsafe_allow_html=True)
 
 
 # -- Hosts ---------------------------------------------------------------
@@ -294,6 +316,7 @@ def page_hosts():
         st.info("No hosts have reported yet.")
         return
     now = datetime.now(timezone.utc)
+    headers = ["host", "status", "agent_id", "os", "events", "last seen"]
     rows = []
     for h in hosts:
         try:
@@ -301,15 +324,15 @@ def page_hosts():
             online = (now - last).total_seconds() < 60
         except Exception:
             online = False
-        rows.append({
-            "host": h["host"],
-            "status": "🟢 online" if online else "⚪ offline",
-            "agent_id": h.get("agent_id"),
-            "os": h.get("os"),
-            "events": h.get("event_count"),
-            "last_seen": fmt_ts(h["last_seen"]),
-        })
-    st.dataframe(pd.DataFrame(rows), width='stretch', hide_index=True)
+        rows.append([
+            th._esc(h["host"]),
+            th.host_status(online),
+            th._esc(h.get("agent_id")),
+            th._esc(h.get("os")),
+            th._esc(h.get("event_count")),
+            th._esc(fmt_ts(h["last_seen"])),
+        ])
+    st.markdown(th.html_table(headers, rows), unsafe_allow_html=True)
 
 
 # -- Live events ---------------------------------------------------------
@@ -333,7 +356,7 @@ def page_live_events():
                 "src_ip": e["src_ip"],
                 "outcome": e["outcome"],
             } for e in events])
-            st.dataframe(df, width='stretch', hide_index=True, height=600)
+            st.markdown(th.mono_table(df), unsafe_allow_html=True)
 
     feed()
 
@@ -346,4 +369,3 @@ PAGES = {
     "Live events": page_live_events,
 }
 PAGES[page]()
-

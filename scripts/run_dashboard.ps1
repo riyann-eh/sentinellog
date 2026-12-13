@@ -2,7 +2,9 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    & ".\.venv\Scripts\python.exe" -m streamlit run dashboard\app.py --server.port 8501
+    # Hand-built Raycast-styled web UI (replaces the old Streamlit dashboard).
+    # Serves the UI and proxies /api/* to the server defined in config.
+    & ".\.venv\Scripts\python.exe" -m webui.serve
 } finally {
     Pop-Location
 }

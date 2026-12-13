@@ -1,0 +1,13 @@
+# SentinelLog dashboard theme — Raycast "midnight command center".
+# Base tokens only; the full design system is applied via CSS in dashboard/theme.py
+# (Streamlit 1.66 cannot load custom fonts or per-component colors from config).
+[theme]
+base = "dark"
+primaryColor = "#ff6363"            # Coral Pulse — single brand accent (focus/selection)
+backgroundColor = "#040506"         # Void Black — page canvas
+secondaryBackgroundColor = "#07080a" # Ink — card/sidebar surface
+textColor = "#e6e6e6"               # Mist
+font = "sans serif"
+
+[server]
+headless = true
