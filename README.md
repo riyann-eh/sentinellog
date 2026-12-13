@@ -22,8 +22,8 @@ monitored hosts reporting to one server.
 - [x] Phase 5 - alerting and response
 - [x] Phase 6 - dashboard and search
 - [x] Phase 7 - packaging and install
-- [ ] Phase 8 - testing and hardening
-- [ ] Phase 9 - live demo and report
+- [x] Phase 8 - testing and hardening
+- [x] Phase 9 - live demo and report
 
 ## Quick start (development, no VM needed)
 
